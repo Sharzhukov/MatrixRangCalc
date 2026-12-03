@@ -15,112 +15,99 @@
 //
 //  You should have received a copy of the GNU General Public License
 //  along with this program.  If not, see <https://www.gnu.org/licenses/>.
-
-#include <iostream>
-#include <math.h>
 #include <array>
+#include <cmath>
+#include <cstdlib>
 #include <iomanip>
-#include <string>
+#include <iostream>
 #include <random>
+#include <string_view>
 #include <utility>
 
-void matrixPrint(std::array<std::array<double, 3>, 3> arr, std::string comments);
+using Matrix = std::array<std::array<double, 3>, 3>;
+constexpr double eps = 1e-9;
 
-// rotate symbol
-std::array<std::array<double, 3>, 3> matrixRotate(std::array<std::array<double, 3>, 3> arr, int row) {
-    if (arr[row][row] < 0) {
-        for (std::array<double, 3>::iterator it = arr[row].begin(); it != arr[row].end(); it++) {
-            (*it) = ((*it) * (-1));
-        }
-    }
-    return arr;
-}
-
-std::array<std::array<double, 3>, 3> matrixColibrate(std::array<std::array<double, 3>, 3> arr) {
-    for (std::array<std::array<double, 3>, 3>::iterator itI = arr.begin(); itI != arr.end(); itI++) {
-        for (std::array<double, 3>::iterator itJ = itI->begin(); itJ != itI->end(); itJ++) {
-            if ((*itJ) < 1e-9 && (*itJ) > -1e-9) { (*itJ) = 0; }
-        }
-    }
-    return arr;
-}
-
-void matrixPrint(std::array<std::array<double, 3>, 3> arr, std::string comments) {
-    arr = matrixColibrate(arr);
-    std::cout << "comments: " << comments << std::endl;
-    for (std::array<std::array<double, 3>, 3>::iterator itI = arr.begin(); itI != arr.end(); itI++) {
-        for (std::array<double, 3>::iterator itJ = itI->begin(); itJ != itI->end(); itJ++) {
-            std::cout << std::setw(10) << std::setprecision(3) << (*itJ) << "\t";
-        }
-        std::cout << std::endl;
-    }
-}
-
-// find rang for matrix
-std::array<std::array<double, 3>, 3> matrixLine(std::array<std::array<double, 3>, 3> arr) {
-    for (int j = 0; j < 3; j++) {
-        arr = matrixRotate(arr, j);
-
-        if (fabs(arr[j][j]) < 1e-9) {
-            for (int k = j + 1; k < 3; k++) {
-                if (fabs(arr[k][j]) > 1e-9) {
-                    std::swap(arr[j], arr[k]);
-                    arr = matrixRotate(arr, j);
-                    break;
-                }
+int matrixRank(Matrix matrix) {
+    int pivotRow = 0;
+    for (int col = 0; col < 3 && pivotRow < 3; ++col) {
+        int best = pivotRow;
+        for (int row = pivotRow + 1; row < 3; ++row) {
+            if (std::abs(matrix[row][col]) > std::abs(matrix[best][col])) {
+                best = row;
             }
         }
-
-        if (fabs(arr[j][j]) < 1e-9) { continue; }
-
-        for (std::array<std::array<double, 3>, 3>::iterator itI = (arr.begin() + (j + 1)); itI != arr.end(); itI++) {
-            double k = ((*itI)[j]) / (arr[j][j]);
-            int i = 0;
-            for (std::array<double, 3>::iterator itJ = itI->begin(); itJ != itI->end(); itJ++, i++) {
-                (*itJ) = ((*itJ) - (arr[j][i] * k));
+        // An empty column does not consume a row.
+        if (std::abs(matrix[best][col]) < eps) continue;
+        std::swap(matrix[pivotRow], matrix[best]);
+        for (int row = pivotRow + 1; row < 3; ++row) {
+            const double factor = matrix[row][col] / matrix[pivotRow][col];
+            for (int j = col; j < 3; ++j) {
+                matrix[row][j] -= factor * matrix[pivotRow][j];
             }
-            matrixPrint(arr, "r" + std::to_string(j + 2) + " - (r" + std::to_string(j + 1) + " * " + std::to_string(k) + ")");
         }
+        ++pivotRow;
     }
-    return arr;
+    return pivotRow;
 }
 
-// calc matrix rang
-int matrixRang(std::array<std::array<double, 3>, 3> arr) {
-    int rang = 0;
-    for (std::array<std::array<double, 3>, 3>::iterator itI = arr.begin(); itI != arr.end(); itI++) {
-        bool lineNull = false;
-        for (std::array<double, 3>::iterator itJ = itI->begin(); itJ != itI->end(); itJ++) {
-            if (fabs(*itJ) > 1e-9) { lineNull = true; break; }
-        }
-        if (lineNull) { rang++; }
-    }
-    return rang;
+double determinant(const Matrix& m) {
+    return m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1])
+         - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0])
+         + m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0]);
 }
 
-int main(int argc, const char * argv[]) {
-    std::random_device randDevice;
-    std::mt19937 gen(randDevice());
-    std::uniform_real_distribution<double> randNum(-1.0, 1.0);
+void printResult(std::string_view title, const Matrix& matrix) {
+    std::cout << title << '\n';
+    for (const auto& row : matrix) {
+        for (double value : row) std::cout << std::setw(11) << value;
+        std::cout << '\n';
+    }
+    const double det = determinant(matrix);
+    std::cout << "Ранг: " << matrixRank(matrix)
+              << " | Определитель: " << (std::abs(det) < eps ? 0.0 : det)
+              << " | Объём: " << (std::abs(det) < eps ? 0.0 : std::abs(det)) << '\n';
+}
 
-    // Create and init matrix 3x3
-    std::array<std::array<double, 3>, 3> matrix{std::array<double, 3>{}};
-    for (std::array<std::array<double, 3>, 3>::iterator itI = matrix.begin(); itI != matrix.end(); itI++) {
-        for (std::array<double, 3>::iterator itJ = itI->begin(); itJ != itI->end(); itJ++) {
-            (*itJ) = randNum(gen);
+bool selfTest() {
+    const Matrix identity{{{1, 0, 0}, {0, 1, 0}, {0, 0, 1}}};
+    const Matrix skippedColumn{{{0, 1, 0}, {0, 1, 0}, {0, 0, 0}}};
+    const Matrix dependent{{{1, 0, 0}, {0, 1, 0}, {1, 1, 0}}};
+    const Matrix swapped{{{0, 1, 0}, {1, 0, 0}, {0, 0, 1}}};
+    return matrixRank(Matrix{}) == 0
+        && matrixRank(skippedColumn) == 1
+        && matrixRank(dependent) == 2
+        && matrixRank(identity) == 3
+        && matrixRank(swapped) == 3
+        && determinant(identity) == 1
+        && determinant(dependent) == 0
+        && determinant(swapped) == -1;
+}
+
+int main(int argc, char* argv[]) {
+    if (argc == 2 && std::string_view(argv[1]) == "--self-test") {
+        if (!selfTest()) {
+            std::cerr << "Проверка ранга и определителя не прошла.\n";
+            return EXIT_FAILURE;
         }
+        std::cout << "Проверка ранга и определителя пройдена.\n";
+        return EXIT_SUCCESS;
     }
-
-    matrixPrint(matrix, "random matrix 3x3");
-
-    int mrang = matrixRang(matrixLine(matrix));
-    std::cout << "Rang: " << mrang << std::endl;
-
-    if (mrang == 3) {
-        std::cout << "Векторы линейно независимы." << std::endl;
-    } else {
-        std::cout << "Векторы линейно зависимы." << std::endl;
+    if (argc != 1) {
+        std::cerr << "Использование: matrix-rank [--self-test]\n";
+        return EXIT_FAILURE;
     }
+    std::mt19937 generator(std::random_device{}());
+    std::uniform_real_distribution<double> random(-1.0, 1.0);
+    Matrix matrix{};
+    do {
+        for (auto& row : matrix) {
+            for (double& value : row) value = random(generator);
+        }
+    } while (matrixRank(matrix) != 3 || std::abs(determinant(matrix)) < eps);
 
+    std::cout << std::setprecision(5);
+    printResult("Исходные векторы:", matrix);
+    for (int col = 0; col < 3; ++col) matrix[2][col] = matrix[0][col] + matrix[1][col];
+    printResult("После замены v3 = v1 + v2:", matrix);
     return EXIT_SUCCESS;
 }
