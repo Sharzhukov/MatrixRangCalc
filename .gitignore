@@ -1,0 +1,19 @@
+# Local tooling and filesystem metadata
+.codex/
+.git-sha256-backup/
+.DS_Store
+Thumbs.db
+
+# C++ build output and the executable from the README
+/matrix-rank
+build/
+build-*/
+cmake-build-*/
+compile_commands.json
+CMakeUserPresets.json
+*.o
+*.obj
+*.exe
+*.pdb
+*.ilk
+*.dSYM/
